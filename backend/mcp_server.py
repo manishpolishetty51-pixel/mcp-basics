@@ -3,6 +3,9 @@
 Run over stdio (default, what MCP clients launch):  python mcp_server.py
 Run over HTTP for remote agents:                    python mcp_server.py --http [--port 8080]
 
+Over HTTP, every sign-in needs a 4-digit code that is printed in this terminal (see auth.py).
+Set MCP_PUBLIC_URL to the address people connect to if it is not http://127.0.0.1:8080.
+
 Each function marked @mcp.tool() is published to clients. Its name, docstring and
 type hints tell a model what the tool does and which arguments it takes.
 
@@ -13,9 +16,12 @@ import argparse
 
 from mcp.server.mcpserver import MCPServer
 
+import auth
 from data import DATES, RESTAURANTS
 
-mcp = MCPServer("restaurant")
+provider = auth.OwnerCodeProvider()
+mcp = MCPServer("restaurant", auth_server_provider=provider, auth=auth.auth_settings())
+auth.add_login_route(mcp, provider)
 
 
 @mcp.tool()
@@ -63,7 +69,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.http:
-        mcp.run("streamable-http", host=args.host, port=args.port)
+        mcp.run(
+            "streamable-http", host=args.host, port=args.port, transport_security=auth.transport_security()
+        )
     else:
         mcp.run()  # stdio transport
 
